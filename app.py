@@ -69,12 +69,22 @@ def fetch_topic_image(title_txt):
     ]
     for u in urls:
         try:
-            r = requests.get(u, headers=headers, timeout=15)
+            r = requests.get(u, headers=headers, timeout=12)
             if r.status_code == 200 and len(r.content) > 2000:
                 return Image.open(io.BytesIO(r.content)).convert("RGB").resize((940, 540))
         except Exception:
             continue
-    return None
+    fallback = Image.new("RGB", (940, 540), (18, 32, 52))
+    d = ImageDraw.Draw(fallback)
+    for i in range(0, 940, 40):
+        d.line([(i, 0), (i, 540)], fill=(28, 48, 76), width=1)
+    for j in range(0, 540, 40):
+        d.line([(0, j), (940, j)], fill=(28, 48, 76), width=1)
+    d.ellipse([580, -80, 1020, 360], fill=(35, 95, 90))
+    d.ellipse([-120, 220, 360, 660], fill=(45, 70, 125))
+    d.rounded_rectangle([140, 110, 800, 430], radius=28, fill=(22, 38, 62), outline=(52, 211, 153), width=3)
+    d.text((190, 240), "🚀  AI & ONLINE WORKSPACE", font=load_font(38, bold=True), fill=(52, 211, 153))
+    return fallback
 
 
 def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=68, body_sz=46, use_bg_images=True):

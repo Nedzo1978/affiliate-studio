@@ -59,7 +59,7 @@ def load_font(size, bold=False, family="DejaVu Sans"):
     return ImageFont.load_default()
 
 
-@st.cache_data(show_spinner=False)
+
 def fetch_topic_image(title_txt):
     headers = {"User-Agent": "Mozilla/5.0"}
     prompt = urllib.parse.quote(f"modern workspace laptop finance technology {title_txt}, clean aesthetic, no text")

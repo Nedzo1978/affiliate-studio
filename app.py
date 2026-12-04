@@ -58,7 +58,7 @@ def load_font(size, bold=False, family="DejaVu Sans"):
     return ImageFont.load_default()
 
 
-def render_slide(sl, idx, len(slides), theme, handle, font_fam, title_sz, body_sz).
+def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=76, body_sz=50):
     w, h = 1080, 1920
     img = Image.new("RGB", (w, h), theme["bg1"])
     draw = ImageDraw.Draw(img)
@@ -125,7 +125,7 @@ def build_mp4(slides, theme, handle, font_fam, title_sz, body_sz):
     with tempfile.TemporaryDirectory() as tmp:
         clips = []
         for idx, sl in enumerate(slides):
-            img = render_slide(sl, idx, len(slides), theme, handle)
+            img = render_slide(sl, idx, len(slides), theme, handle, font_fam, title_sz, body_sz)
             img_path = os.path.join(tmp, f"slide_{idx}.png")
             mp3_path = os.path.join(tmp, f"voice_{idx}.mp3")
             img.save(img_path)

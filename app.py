@@ -278,9 +278,10 @@ with col_edit:
             sl["title"] = st.text_input("Haupttitel", value=sl["title"], key=f"title_{i}")
             sl["body"] = st.text_area("Untertitel / Erklärung", value=sl["body"], height=70, key=f"body_{i}")
             sl["voice"] = st.text_area("Gesprochener Text (KI-Stimme)", value=sl["voice"], height=70, key=f"voice_{i}")
-            import urllib.parse
-            q_enc = urllib.parse.quote(topic_to_english_kw(sl["title"]))
-            st.markdown(f"🔗 Passende Fotos: [Pexels öffnen](https://pexels.com{q_enc}/) • [Pixabay öffnen](https://pixabay.com{q_enc}/)")
+            kw_raw = topic_to_english_kw(sl["title"]).strip()
+            c_l1, c_l2 = st.columns(2)
+            c_l1.link_button("🔍 Pexels öffnen", f"https://pexels.com{kw_raw.replace(' ', '-')}/", use_container_width=True)
+            c_l2.link_button("🔍 Pixabay öffnen", f"https://pixabay.com{kw_raw.replace(' ', '+')}/", use_container_width=True)
             up_img = st.file_uploader("Eigenes Bild für diese Slide (optional)", type=["png", "jpg", "jpeg"], key=f"up_{i}")
             if up_img is not None:
                 sl["img_bytes"] = up_img.read()

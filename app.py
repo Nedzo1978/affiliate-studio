@@ -279,9 +279,13 @@ with col_edit:
             sl["body"] = st.text_area("Untertitel / Erklärung", value=sl["body"], height=70, key=f"body_{i}")
             sl["voice"] = st.text_area("Gesprochener Text (KI-Stimme)", value=sl["voice"], height=70, key=f"voice_{i}")
             kw_raw = topic_to_english_kw(sl["title"]).strip()
-            c_l1, c_l2 = st.columns(2)
-            c_l1.link_button("🔍 Pexels öffnen", f"https://pexels.com{kw_raw.replace(' ', '-')}/", use_container_width=True)
-            c_l2.link_button("🔍 Pixabay öffnen", f"https://pixabay.com{kw_raw.replace(' ', '+')}/", use_container_width=True)
+            p_url = f"https://pexels.com{kw_raw.replace(' ', '-')}/"
+            x_url = f"https://pixabay.com{kw_raw.replace(' ', '+')}/"
+            st.markdown(
+                f'<a href="{p_url}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 14px;margin-right:8px;background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;border-radius:8px;text-decoration:none;font-weight:600;">🔍 Pexels öffnen</a>'
+                f'<a href="{x_url}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 14px;background:#1e293b;color:#f8fafc;border:1px solid #34d399;border-radius:8px;text-decoration:none;font-weight:600;">🔍 Pixabay öffnen</a>',
+                unsafe_allow_html=True,
+            )
             up_img = st.file_uploader("Eigenes Bild für diese Slide (optional)", type=["png", "jpg", "jpeg"], key=f"up_{i}")
             if up_img is not None:
                 sl["img_bytes"] = up_img.read()

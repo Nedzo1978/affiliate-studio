@@ -280,7 +280,7 @@ with col_edit:
             sl["voice"] = st.text_area("Gesprochener Text (KI-Stimme)", value=sl["voice"], height=70, key=f"voice_{i}")
             kw_raw = topic_to_english_kw(sl["title"]).strip()
             p_url = f"https://www.pexels.com/search/?q={kw_raw.replace(' ', '-')}"
-            x_url = f"https://pixabay.com{kw_raw.replace(' ', '+')}/"
+            x_url = f"https://pixabay.com/images/search/laptop%20homeoffice%20desk/{kw_raw.replace(' ', '+')}/"
             st.markdown(
                 f'<a href="{p_url}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 14px;margin-right:8px;background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;border-radius:8px;text-decoration:none;font-weight:600;">🔍 Pexels öffnen</a>'
                 f'<a href="{x_url}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 14px;background:#1e293b;color:#f8fafc;border:1px solid #34d399;border-radius:8px;text-decoration:none;font-weight:600;">🔍 Pixabay öffnen</a>',

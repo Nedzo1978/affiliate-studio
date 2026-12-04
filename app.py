@@ -61,19 +61,24 @@ def load_font(size, bold=False, family="DejaVu Sans"):
 
 
 def fetch_topic_image(title_txt):
-    headers = {"User-Agent": "Mozilla/5.0"}
-    prompt = urllib.parse.quote(f"modern workspace laptop finance technology {title_txt}, clean aesthetic, no text")
-    urls = [
-        f"https://pollinations.ai{prompt}?width=940&height=540&nologo=true",
-        f"https://picsum.photos{abs(hash(title_txt)) % 10000}/940/540",
-    ]
-    for u in urls:
-        try:
-            r = requests.get(u, headers=headers, timeout=12)
-            if r.status_code == 200 and len(r.content) > 2000:
-                return Image.open(io.BytesIO(r.content)).convert("RGB").resize((940, 540))
-        except Exception:
-            continue
+    headers = {"User-Agent": "AffiliateStudioApp/1.0 (https://github.com)"}
+    # 1. Echte Themen-Fotos über Wikimedia Commons API (extrem schnell & auf Streamlit Cloud nie blockiert)
+    kw = "laptop workspace" if any(w in title_txt.lower() for w in ("online", "hause", "tools", "arbeit", "mail", "pdf")) else ("smartphone technology" if any(w in title_txt.lower() for w in ("handy", "app", "video", "kanal")) else "finance business technology")
+    try:
+        wm_url = f"https://wikimedia.org+{urllib.parse.quote(kw)}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=940&format=json"
+        r = requests.get(wm_url, headers=headers, timeout=8)
+        if r.status_code == 200:
+            pages = list(r.json().get("query", {}).get("pages", {}).values())
+            if pages:
+                pick = pages[abs(hash(title_txt)) % len(pages)]
+                img_url = pick.get("imageinfo", [{}])[0].get("thumburl")
+                if img_url:
+                    ir = requests.get(img_url, headers=headers, timeout=10)
+                    if ir.status_code == 200 and len(ir.content) > 2000:
+                        return Image.open(io.BytesIO(ir.content)).convert("RGB").resize((940, 540))
+    except Exception:
+        pass
+    # 2. Sauberer Grafik-Banner ohne Emoji-Kästchen als Fallback
     fallback = Image.new("RGB", (940, 540), (18, 32, 52))
     d = ImageDraw.Draw(fallback)
     for i in range(0, 940, 40):
@@ -82,10 +87,9 @@ def fetch_topic_image(title_txt):
         d.line([(0, j), (940, j)], fill=(28, 48, 76), width=1)
     d.ellipse([580, -80, 1020, 360], fill=(35, 95, 90))
     d.ellipse([-120, 220, 360, 660], fill=(45, 70, 125))
-    d.rounded_rectangle([140, 110, 800, 430], radius=28, fill=(22, 38, 62), outline=(52, 211, 153), width=3)
-    d.text((190, 240), "🚀  AI & ONLINE WORKSPACE", font=load_font(38, bold=True), fill=(52, 211, 153))
+    d.rounded_rectangle([120, 130, 820, 410], radius=28, fill=(22, 38, 62), outline=(52, 211, 153), width=3)
+    d.text((195, 245), "AI & ONLINE WORKSPACE", font=load_font(40, bold=True), fill=(52, 211, 153))
     return fallback
-
 
 def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=68, body_sz=46, use_bg_images=True):
     w, h = 1080, 1920

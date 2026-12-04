@@ -61,24 +61,34 @@ def load_font(size, bold=False, family="DejaVu Sans"):
 
 
 def fetch_topic_image(title_txt):
-    headers = {"User-Agent": "AffiliateStudioApp/1.0 (https://github.com)"}
-    # 1. Echte Themen-Fotos über Wikimedia Commons API (extrem schnell & auf Streamlit Cloud nie blockiert)
-    kw = "laptop workspace" if any(w in title_txt.lower() for w in ("online", "hause", "tools", "arbeit", "mail", "pdf")) else ("smartphone technology" if any(w in title_txt.lower() for w in ("handy", "app", "video", "kanal")) else "finance business technology")
+    headers = {"User-Agent": "AffiliateSlideshowBot/1.0 (https://github.com)"}
+    t_low = title_txt.lower()
+    if any(w in t_low for w in ("online", "hause", "arbeit", "mail", "pdf", "checklisten")):
+        kw = "modern laptop desk coffee"
+    elif any(w in t_low for w in ("handy", "app", "video", "kanal", "shorts")):
+        kw = "smartphone modern technology"
+    elif any(w in t_low for w in ("geld", "affiliate", "provision", "verkaufen", "finanzen")):
+        kw = "digital finance analytics screen"
+    else:
+        kw = "artificial intelligence technology workspace"
     try:
-        wm_url = f"https://wikimedia.org+{urllib.parse.quote(kw)}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=940&format=json"
-        r = requests.get(wm_url, headers=headers, timeout=8)
+        q = urllib.parse.quote(f"filetype:bitmap {kw}")
+        wm_url = f"https://wikimedia.org{q}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=940&format=json"
+        r = requests.get(wm_url, headers=headers, timeout=10)
         if r.status_code == 200:
             pages = list(r.json().get("query", {}).get("pages", {}).values())
-            if pages:
-                pick = pages[abs(hash(title_txt)) % len(pages)]
-                img_url = pick.get("imageinfo", [{}])[0].get("thumburl")
-                if img_url:
-                    ir = requests.get(img_url, headers=headers, timeout=10)
-                    if ir.status_code == 200 and len(ir.content) > 2000:
-                        return Image.open(io.BytesIO(ir.content)).convert("RGB").resize((940, 540))
+            valid_urls = [
+                p.get("imageinfo", [{}])[0].get("thumburl")
+                for p in pages
+                if p.get("imageinfo", [{}])[0].get("thumburl", "").lower().endswith((".jpg", ".jpeg", ".png"))
+            ]
+            if valid_urls:
+                img_url = valid_urls[abs(hash(title_txt)) % len(valid_urls)]
+                ir = requests.get(img_url, headers=headers, timeout=10)
+                if ir.status_code == 200 and len(ir.content) > 5000:
+                    return Image.open(io.BytesIO(ir.content)).convert("RGB").resize((940, 540))
     except Exception:
         pass
-    # 2. Sauberer Grafik-Banner ohne Emoji-Kästchen als Fallback
     fallback = Image.new("RGB", (940, 540), (18, 32, 52))
     d = ImageDraw.Draw(fallback)
     for i in range(0, 940, 40):

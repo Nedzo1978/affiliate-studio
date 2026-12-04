@@ -61,31 +61,26 @@ def load_font(size, bold=False, family="DejaVu Sans"):
 
 
 def fetch_topic_image(title_txt):
-    headers = {"User-Agent": "AffiliateSlideshowBot/1.0 (https://github.com)"}
+    headers = {"User-Agent": "Mozilla/5.0"}
     t_low = title_txt.lower()
     if any(w in t_low for w in ("online", "hause", "arbeit", "mail", "pdf", "checklisten")):
-        kw = "modern laptop desk coffee"
+        kw = "laptop workspace desk"
     elif any(w in t_low for w in ("handy", "app", "video", "kanal", "shorts")):
-        kw = "smartphone modern technology"
+        kw = "smartphone technology"
     elif any(w in t_low for w in ("geld", "affiliate", "provision", "verkaufen", "finanzen")):
-        kw = "digital finance analytics screen"
+        kw = "finance business"
     else:
-        kw = "artificial intelligence technology workspace"
+        kw = "technology computer"
     try:
-        q = urllib.parse.quote(f"filetype:bitmap {kw}")
-        wm_url = f"https://wikimedia.org{q}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=940&format=json"
-        r = requests.get(wm_url, headers=headers, timeout=10)
+        ov_url = f"https://openverse.org{urllib.parse.quote(kw)}&page_size=10"
+        r = requests.get(ov_url, headers=headers, timeout=8)
         if r.status_code == 200:
-            pages = list(r.json().get("query", {}).get("pages", {}).values())
-            valid_urls = [
-                p.get("imageinfo", [{}])[0].get("thumburl")
-                for p in pages
-                if p.get("imageinfo", [{}])[0].get("thumburl", "").lower().endswith((".jpg", ".jpeg", ".png"))
-            ]
-            if valid_urls:
-                img_url = valid_urls[abs(hash(title_txt)) % len(valid_urls)]
-                ir = requests.get(img_url, headers=headers, timeout=10)
-                if ir.status_code == 200 and len(ir.content) > 5000:
+            results = r.json().get("results", [])
+            urls = [item.get("url") for item in results if item.get("url")]
+            if urls:
+                pick = urls[abs(hash(title_txt)) % len(urls)]
+                ir = requests.get(pick, headers=headers, timeout=8)
+                if ir.status_code == 200 and len(ir.content) > 4000:
                     return Image.open(io.BytesIO(ir.content)).convert("RGB").resize((940, 540))
     except Exception:
         pass
@@ -98,7 +93,7 @@ def fetch_topic_image(title_txt):
     d.ellipse([580, -80, 1020, 360], fill=(35, 95, 90))
     d.ellipse([-120, 220, 360, 660], fill=(45, 70, 125))
     d.rounded_rectangle([120, 130, 820, 410], radius=28, fill=(22, 38, 62), outline=(52, 211, 153), width=3)
-    d.text((195, 245), "AI & ONLINE WORKSPACE", font=load_font(40, bold=True), fill=(52, 211, 153))
+    d.text((195, 245), "NEUES STUDIO AKTIV", font=load_font(40, bold=True), fill=(52, 211, 153))
     return fallback
 
 def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=68, body_sz=46, use_bg_images=True):

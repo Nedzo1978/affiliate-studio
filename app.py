@@ -136,7 +136,7 @@ def topic_to_english_kw(title_txt):
         return "smartphone social media creator"
     if any(w in t_low for w in ("geld", "affiliate", "provision", "verkaufen", "finanzen", "wege")):
         return "digital business finance laptop"
-    return "artificial intelligence technology
+    return "artificial intelligence technology"
 def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=66, body_sz=46, use_bg_images=True, pexels_key="", pixabay_key=""):
     w, h = 1080, 1920
     img = Image.new("RGB", (w, h), theme["bg1"])

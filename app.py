@@ -182,7 +182,7 @@ with st.sidebar:
     handle_txt = st.text_input("Dein Kanal-Name (unten im Video)", value="@dein.kanal")
     font_label = st.selectbox("Schriftart", list(FONT_FAMILIES.keys()))
     font_fam = FONT_FAMILIES[font_label]
-    title_sz = st.slider("Titel-Schriftgröße (px)", 52, 105, 78, step=2)
+    title_sz = st.slider("Titel-Schriftgröße (px)", 52, 105, 66, step=2)
     body_sz = st.slider("Text-Schriftgröße (px)", 36, 72, 52, step=2)
     use_bg_images = st.checkbox("🖼️ Passende Themen-Bilder im Hintergrund", value=True)
     st.divider()

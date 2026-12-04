@@ -61,18 +61,23 @@ def load_font(size, bold=False, family="DejaVu Sans"):
 
 @st.cache_data(show_spinner=False)
 def fetch_topic_image(title_txt):
-    prompt = urllib.parse.quote(f"minimalist modern dark aesthetic {title_txt}, clean studio lighting, no text")
-    url = f"https://pollinations.ai{prompt}?width=1080&height=1920&nologo=true"
-    try:
-        r = requests.get(url, timeout=12)
-        if r.status_code == 200 and r.content:
-            return Image.open(io.BytesIO(r.content)).convert("RGB").resize((1080, 1920))
-    except Exception:
-        pass
+    headers = {"User-Agent": "Mozilla/5.0"}
+    prompt = urllib.parse.quote(f"modern workspace laptop finance technology {title_txt}, clean aesthetic, no text")
+    urls = [
+        f"https://pollinations.ai{prompt}?width=940&height=540&nologo=true",
+        f"https://picsum.photos{abs(hash(title_txt)) % 10000}/940/540",
+    ]
+    for u in urls:
+        try:
+            r = requests.get(u, headers=headers, timeout=15)
+            if r.status_code == 200 and len(r.content) > 2000:
+                return Image.open(io.BytesIO(r.content)).convert("RGB").resize((940, 540))
+        except Exception:
+            continue
     return None
 
 
-def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=78, body_sz=52, use_bg_images=True):
+def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=68, body_sz=46, use_bg_images=True):
     w, h = 1080, 1920
     img = Image.new("RGB", (w, h), theme["bg1"])
     draw = ImageDraw.Draw(img)
@@ -84,46 +89,51 @@ def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title
         b = int(c1[2] * (1 - ratio) + c2[2] * ratio)
         draw.line([(0, y), (w, y)], fill=(r, g, b))
 
-    if use_bg_images:
-        bg = fetch_topic_image(slide["title"])
-        if bg is not None:
-            img = Image.blend(bg, img, alpha=0.68)
-            draw = ImageDraw.Draw(img)
-
     bar_w = int((w - 160) / total)
     for i in range(total):
         x0 = 80 + i * (bar_w + 10)
         col = theme["accent"] if i <= idx else (70, 80, 100)
         draw.rounded_rectangle([x0, 75, x0 + bar_w - 10, 91], radius=8, fill=col)
 
-    f_tag = load_font(38, bold=True, family=font_fam)
+    f_tag = load_font(36, bold=True, family=font_fam)
     f_title = load_font(title_sz, bold=True, family=font_fam)
     f_body = load_font(body_sz, bold=False, family=font_fam)
-    f_foot = load_font(36, bold=True, family=font_fam)
+    f_foot = load_font(34, bold=True, family=font_fam)
 
     tag_txt = slide["tag"].upper()
-    draw.rounded_rectangle([80, 180, 80 + min(len(tag_txt) * 28 + 70, 920), 260], radius=24, fill=theme["badge"], outline=theme["accent"], width=3)
-    draw.text((115, 198), tag_txt, font=f_tag, fill=theme["accent"])
-    draw.rounded_rectangle([70, 320, w - 70, 1560], radius=44, fill=(15, 20, 35), outline=theme["accent"], width=4)
+    draw.rounded_rectangle([70, 165, 70 + min(len(tag_txt) * 26 + 70, 940), 245], radius=22, fill=theme["badge"], outline=theme["accent"], width=3)
+    draw.text((105, 183), tag_txt, font=f_tag, fill=theme["accent"])
 
-    title_wrap = max(12, int(1650 / max(title_sz, 30)))
-    body_wrap = max(16, int(1550 / max(body_sz, 24)))
+    bg = fetch_topic_image(slide["title"]) if use_bg_images else None
+    if bg is not None:
+        mask = Image.new("L", (940, 540), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, 940, 540], radius=36, fill=255)
+        img.paste(bg, (70, 285), mask)
+        draw.rounded_rectangle([70, 285, 1010, 825], radius=36, outline=theme["accent"], width=4)
+        card_top = 860
+    else:
+        card_top = 310
 
-    y_cursor = 410
+    draw.rounded_rectangle([70, card_top, w - 70, 1610], radius=40, fill=(15, 20, 35), outline=theme["accent"], width=4)
+
+    title_wrap = max(12, int(1380 / max(title_sz, 30)))
+    body_wrap = max(16, int(1380 / max(body_sz, 24)))
+
+    y_cursor = card_top + 65
     for line in textwrap.wrap(slide["title"], width=title_wrap):
-        draw.text((125, y_cursor), line, font=f_title, fill=theme["text"])
-        y_cursor += int(title_sz * 1.25)
+        draw.text((115, y_cursor), line, font=f_title, fill=theme["text"])
+        y_cursor += int(title_sz * 1.24)
 
-    draw.line([(125, y_cursor + 25), (420, y_cursor + 25)], fill=theme["accent"], width=6)
-    y_cursor += 75
+    draw.line([(115, y_cursor + 18), (380, y_cursor + 18)], fill=theme["accent"], width=6)
+    y_cursor += 55
 
     for line in textwrap.wrap(slide["body"], width=body_wrap):
-        draw.text((125, y_cursor), line, font=f_body, fill=(215, 222, 235))
-        y_cursor += int(body_sz * 1.35)
+        draw.text((115, y_cursor), line, font=f_body, fill=(215, 222, 235))
+        y_cursor += int(body_sz * 1.32)
 
-    draw.text((125, 1465), f"SLIDE {idx + 1} / {total}", font=f_foot, fill=theme["accent"])
+    draw.text((115, 1525), f"SLIDE {idx + 1} / {total}", font=f_foot, fill=theme["accent"])
     if handle.strip():
-        draw.text((80, 1760), handle.strip(), font=f_foot, fill=(180, 190, 210))
+        draw.text((75, 1750), handle.strip(), font=f_foot, fill=(180, 190, 210))
     return img
 def generate_ai_slides(topic, api_key):
     from google import genai

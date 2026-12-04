@@ -4,4 +4,5 @@ gTTS
 moviepy==1.0.3
 google-genai
 matplotlib
+requests
 

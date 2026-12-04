@@ -100,7 +100,7 @@ def fetch_topic_image(title_txt, api_key="", custom_bytes=None):
     short_lbl = (title_txt[:26] + "...") if len(title_txt) > 26 else title_txt
     d.text((130, 245), short_lbl.upper(), font=load_font(34, bold=True), fill=(245, 197, 66))
     return fallback
-def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=66, body_sz=46, use_bg_images=True, api_key=""):
+def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=66, body_sz=46, use_bg_images=True, pexels_key="", pixabay_key=""):
     w, h = 1080, 1920
     img = Image.new("RGB", (w, h), theme["bg1"])
     draw = ImageDraw.Draw(img)
@@ -127,7 +127,7 @@ def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title
     draw.rounded_rectangle([70, 165, 70 + min(len(tag_txt) * 26 + 70, 940), 245], radius=22, fill=theme["badge"], outline=theme["accent"], width=3)
     draw.text((105, 183), tag_txt, font=f_tag, fill=theme["accent"])
 
-    bg = fetch_topic_image(slide["title"], api_key, slide.get("img_bytes")) if use_bg_images else None
+    bg = fetch_topic_image(slide["title"], idx, pexels_key, pixabay_key, slide.get("img_bytes")) if use_bg_images else None
     if bg is not None:
         mask = Image.new("L", (940, 540), 0)
         ImageDraw.Draw(mask).rounded_rectangle([0, 0, 940, 540], radius=36, fill=255)
@@ -171,11 +171,11 @@ def generate_ai_slides(topic, api_key):
     return json.loads(raw)[:5]
 
 
-def build_mp4(slides, theme, handle, font_fam, title_sz, body_sz, use_bg_images=True, api_key=""):
+def build_mp4(slides, theme, handle, font_fam, title_sz, body_sz, use_bg_images=True, pexels_key="", pixabay_key=""):
     with tempfile.TemporaryDirectory() as tmp:
         clips = []
         for idx, sl in enumerate(slides):
-            img = render_slide(sl, idx, len(slides), theme, handle, font_fam, title_sz, body_sz, use_bg_images, api_key)
+            img = render_slide(sl, idx, len(slides), theme, handle, font_fam, title_sz, body_sz, use_bg_images, pexels_key, pixabay_key)
             img_path = os.path.join(tmp, f"slide_{idx}.png")
             mp3_path = os.path.join(tmp, f"voice_{idx}.mp3")
             img.save(img_path)
@@ -208,9 +208,11 @@ with st.sidebar:
     title_sz = st.slider("Titel-Schriftgröße (px)", 48, 95, 66, step=2)
     body_sz = st.slider("Text-Schriftgröße (px)", 34, 68, 46, step=2)
     use_bg_images = st.checkbox("🖼️ Themen-Bilder im Hintergrund", value=True)
+    pexels_key = st.text_input("Pexels API-Key (kostenlos auf ://pexels.com)", value=st.secrets.get("PEXELS_API_KEY", ""), type="password")
+    pixabay_key = st.text_input("Pixabay API-Key (optional)", value=st.secrets.get("PIXABAY_API_KEY", ""), type="password")
     st.divider()
-    st.subheader("🤖 KI-Skript & KI-Bilder")
-    gemini_key = st.text_input("Gemini API-Key (für KI-Text & Bilder)", value=st.secrets.get("GEMINI_API_KEY", ""), type="password")
+    st.subheader("🤖 KI-Skript-Generator")
+    gemini_key = st.text_input("Gemini API-Key (für KI-Skripte)", value=st.secrets.get("GEMINI_API_KEY", ""), type="password")
     custom_topic = st.text_input("Eigenes Video-Thema", placeholder="z. B. 3 Wege 2026 mit KI nebenbei zu starten")
     if st.button("✨ 5 Slides per KI schreiben", use_container_width=True):
         if not gemini_key:
@@ -239,6 +241,9 @@ with col_edit:
             sl["title"] = st.text_input("Haupttitel", value=sl["title"], key=f"title_{i}")
             sl["body"] = st.text_area("Untertitel / Erklärung", value=sl["body"], height=70, key=f"body_{i}")
             sl["voice"] = st.text_area("Gesprochener Text (KI-Stimme)", value=sl["voice"], height=70, key=f"voice_{i}")
+            import urllib.parse
+            q_enc = urllib.parse.quote(topic_to_english_kw(sl["title"]))
+            st.markdown(f"🔗 Passende Fotos: [Pexels öffnen](https://pexels.com{q_enc}/) • [Pixabay öffnen](https://pixabay.com{q_enc}/)")
             up_img = st.file_uploader("Eigenes Bild für diese Slide (optional)", type=["png", "jpg", "jpeg"], key=f"up_{i}")
             if up_img is not None:
                 sl["img_bytes"] = up_img.read()
@@ -246,14 +251,14 @@ with col_edit:
 with col_prev:
     st.subheader("📱 2. Live-Vorschau & MP4-Export")
     prev_idx = st.slider("Slide-Vorschau wählen", 1, len(st.session_state["slides"]), 1) - 1
-    prev_img = render_slide(st.session_state["slides"][prev_idx], prev_idx, len(st.session_state["slides"]), theme, handle_txt, font_fam, title_sz, body_sz, use_bg_images, gemini_key.strip())
+    prev_img = render_slide(st.session_state["slides"][prev_idx], prev_idx, len(st.session_state["slides"]), theme, handle_txt, font_fam, title_sz, body_sz, use_bg_images, pexels_key.strip(), pixabay_key.strip())
     buf = io.BytesIO()
     prev_img.save(buf, format="PNG")
     st.image(buf.getvalue(), caption=f"Vorschau Slide {prev_idx+1} (1080×1920)", width=310)
 
     if st.button("🎬 Komplettes 9:16-Video (MP4) erstellen", type="primary", use_container_width=True):
         with st.spinner("Rendere 5 Slides + deutsche KI-Stimme (dauert ca. 10–15 Sek.)..."):
-            st.session_state["mp4_bytes"] = build_mp4(st.session_state["slides"], theme, handle_txt, font_fam, title_sz, body_sz, use_bg_images, gemini_key.strip())
+            st.session_state["mp4_bytes"] = build_mp4(st.session_state["slides"], theme, handle_txt, font_fam, title_sz, body_sz, use_bg_images, pexels_key.strip(), pixabay_key.strip())
         st.success("✅ Dein 9:16-Video ist fertig!")
 
     if "mp4_bytes" in st.session_state:

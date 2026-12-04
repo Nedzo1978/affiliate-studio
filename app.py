@@ -58,7 +58,7 @@ def load_font(size, bold=False, family="DejaVu Sans"):
     return ImageFont.load_default()
 
 
-def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=76, body_sz=50):
+def render_slide(sl, idx, len(slides), theme, handle, font_fam, title_sz, body_sz).
     w, h = 1080, 1920
     img = Image.new("RGB", (w, h), theme["bg1"])
     draw = ImageDraw.Draw(img)
@@ -121,7 +121,7 @@ def generate_ai_slides(topic, api_key):
     return json.loads(raw)[:5]
 
 
-def build_mp4(slides, theme, handle):
+def build_mp4(slides, theme, handle, font_fam, title_sz, body_sz):
     with tempfile.TemporaryDirectory() as tmp:
         clips = []
         for idx, sl in enumerate(slides):
@@ -153,6 +153,10 @@ with st.sidebar:
         st.session_state["slides"] = [dict(x) for x in PRESETS[preset_name]]
     theme_name = st.selectbox("Farb-Design", list(THEMES.keys()))
     handle_txt = st.text_input("Dein Kanal-Name (unten im Video)", value="@dein.kanal")
+    font_label = st.selectbox("Schriftart", list(FONT_FAMILIES.keys()))
+    font_fam = FONT_FAMILIES[font_label]
+    title_sz = st.slider("Titel-Schriftgröße (px)", 52, 105, 78, step=2)
+    body_sz = st.slider("Text-Schriftgröße (px)", 36, 72, 52, step=2)
     st.divider()
     st.subheader("🤖 Optional: KI-Skript-Generator")
     gemini_key = st.text_input("Gemini API-Key (optional)", value=st.secrets.get("GEMINI_API_KEY", ""), type="password")
@@ -188,14 +192,16 @@ with col_edit:
 with col_prev:
     st.subheader("📱 2. Live-Vorschau & MP4-Export")
     prev_idx = st.slider("Slide-Vorschau wählen", 1, len(st.session_state["slides"]), 1) - 1
-    prev_img = render_slide(st.session_state["slides"][prev_idx], prev_idx, len(st.session_state["slides"]), theme, handle_txt)
+    prev_img = render_slide(st.session_state["slides"][prev_idx], prev_idx, len(st.session_state["slides"]), theme, handle_txt, font_fam, title_sz, body_sz)
+
     buf = io.BytesIO()
     prev_img.save(buf, format="PNG")
     st.image(buf.getvalue(), caption=f"Vorschau Slide {prev_idx+1} (1080×1920)", width=310)
 
     if st.button("🎬 Komplettes 9:16-Video (MP4) erstellen", type="primary", use_container_width=True):
         with st.spinner("Rendere 5 Slides + deutsche KI-Stimme (dauert ca. 10–15 Sek.)..."):
-            st.session_state["mp4_bytes"] = build_mp4(st.session_state["slides"], theme, handle_txt)
+            st.session_state["mp4_bytes"] = build_mp4(st.session_state["slides"], theme, handle_txt, font_fam, title_sz, body_sz)
+
         st.success("✅ Dein 9:16-Video ist fertig!")
 
     if "mp4_bytes" in st.session_state:

@@ -57,37 +57,65 @@ def load_font(size, bold=False, family="DejaVu Sans"):
     return ImageFont.load_default()
 
 
+def topic_to_english_kw(title_txt):
+    t_low = title_txt.lower()
+    if any(w in t_low for w in ("online", "hause", "arbeit", "mail", "pdf", "checklisten", "vorlagen")):
+        return "laptop home office desk"
+    if any(w in t_low for w in ("handy", "app", "video", "kanal", "shorts", "reels")):
+        return "smartphone social media creator"
+    if any(w in t_low for w in ("geld", "affiliate", "provision", "verkaufen", "finanzen", "wege")):
+        return "digital business finance laptop"
+    return "artificial intelligence technology"
+
+
 @st.cache_data(show_spinner=False)
-def generate_ai_bg(title_txt, api_key):
-    if not api_key:
-        return None
-    try:
-        from google import genai
-        from google.genai import types
-        client = genai.Client(api_key=api_key)
-        prompt = f"Modern minimalist 3D studio illustration about: {title_txt}. Clean dark aesthetic, glowing accents, no text, no letters."
-        res = client.models.generate_images(
-            model="imagen-3.0-generate-002",
-            prompt=prompt,
-            config=types.GenerateImagesConfig(number_of_images=1, aspect_ratio="16:9"),
-        )
-        if res.generated_images:
-            img_bytes = res.generated_images[0].image.image_bytes
-            return Image.open(io.BytesIO(img_bytes)).convert("RGB").resize((940, 540))
-    except Exception:
-        pass
+def fetch_stock_photo(kw, seed_idx, pexels_key="", pixabay_key=""):
+    import urllib.parse
+    import requests
+    if pexels_key:
+        try:
+            r = requests.get(
+                f"https://pexels.com{urllib.parse.quote(kw)}&per_page=8&orientation=landscape",
+                headers={"Authorization": pexels_key},
+                timeout=10,
+            )
+            if r.status_code == 200:
+                photos = r.json().get("photos", [])
+                if photos:
+                    img_url = photos[seed_idx % len(photos)]["src"]["large"]
+                    ir = requests.get(img_url, timeout=10)
+                    if ir.status_code == 200:
+                        return Image.open(io.BytesIO(ir.content)).convert("RGB").resize((940, 540))
+        except Exception:
+            pass
+    if pixabay_key:
+        try:
+            r = requests.get(
+                f"https://pixabay.com{urllib.parse.quote(pixabay_key)}&q={urllib.parse.quote(kw)}&image_type=photo&orientation=horizontal&per_page=8",
+                timeout=10,
+            )
+            if r.status_code == 200:
+                hits = r.json().get("hits", [])
+                if hits:
+                    img_url = hits[seed_idx % len(hits)]["webformatURL"]
+                    ir = requests.get(img_url, timeout=10)
+                    if ir.status_code == 200:
+                        return Image.open(io.BytesIO(ir.content)).convert("RGB").resize((940, 540))
+        except Exception:
+            pass
     return None
 
 
-def fetch_topic_image(title_txt, api_key="", custom_bytes=None):
+def fetch_topic_image(title_txt, seed_idx=0, pexels_key="", pixabay_key="", custom_bytes=None):
     if custom_bytes:
         try:
             return Image.open(io.BytesIO(custom_bytes)).convert("RGB").resize((940, 540))
         except Exception:
             pass
-    ai_img = generate_ai_bg(title_txt, api_key)
-    if ai_img is not None:
-        return ai_img
+    kw = topic_to_english_kw(title_txt)
+    stock = fetch_stock_photo(kw, seed_idx, pexels_key, pixabay_key)
+    if stock is not None:
+        return stock
     fallback = Image.new("RGB", (940, 540), (18, 32, 52))
     d = ImageDraw.Draw(fallback)
     for i in range(0, 940, 40):
@@ -100,6 +128,15 @@ def fetch_topic_image(title_txt, api_key="", custom_bytes=None):
     short_lbl = (title_txt[:26] + "...") if len(title_txt) > 26 else title_txt
     d.text((130, 245), short_lbl.upper(), font=load_font(34, bold=True), fill=(245, 197, 66))
     return fallback
+def topic_to_english_kw(title_txt):
+    t_low = title_txt.lower()
+    if any(w in t_low for w in ("online", "hause", "arbeit", "mail", "pdf", "checklisten", "vorlagen")):
+        return "laptop home office desk"
+    if any(w in t_low for w in ("handy", "app", "video", "kanal", "shorts", "reels")):
+        return "smartphone social media creator"
+    if any(w in t_low for w in ("geld", "affiliate", "provision", "verkaufen", "finanzen", "wege")):
+        return "digital business finance laptop"
+    return "artificial intelligence technology
 def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=66, body_sz=46, use_bg_images=True, pexels_key="", pixabay_key=""):
     w, h = 1080, 1920
     img = Image.new("RGB", (w, h), theme["bg1"])

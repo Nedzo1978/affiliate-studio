@@ -4,12 +4,21 @@ import os
 import re
 import tempfile
 import textwrap
+import urllib.parse
 from gtts import gTTS
+import matplotlib.font_manager as fm
 from moviepy.editor import AudioFileClip, ImageClip, concatenate_videoclips
 from PIL import Image, ImageDraw, ImageFont
+import requests
 import streamlit as st
 
 st.set_page_config(page_title="Affiliate Slideshow Studio", page_icon="🎬", layout="wide")
+
+FONT_FAMILIES = {
+    "Modern Sans (DejaVu Sans)": "DejaVu Sans",
+    "Klassisch & Seriös (DejaVu Serif)": "DejaVu Serif",
+    "Tech / Code-Look (DejaVu Sans Mono)": "DejaVu Sans Mono",
+}
 
 THEMES = {
     "Midnight Gold (Finanzen & Online-Business)": {
@@ -39,15 +48,7 @@ PRESETS = {
         {"tag": "KOSTENLOS TESTEN", "title": "Direktlinks zu allen 3 Tools in der Bio", "body": "Speichere dir dieses Video für später und teste alle Tools kostenlos.", "voice": "Die Links zu allen drei kostenlosen Tools findest du jetzt in meiner Bio. Speichere dir das Video!"},
     ],
 }
-FONT_FAMILIES = {
-    "Modern Sans (DejaVu Sans)": "DejaVu Sans",
-    "Klassisch & Seriös (DejaVu Serif)": "DejaVu Serif",
-    "Tech / Code-Look (DejaVu Sans Mono)": "DejaVu Sans Mono",
-}
-
-
 def load_font(size, bold=False, family="DejaVu Sans"):
-    import matplotlib.font_manager as fm
     query = f"{family}:weight=bold" if bold else family
     try:
         path = fm.findfont(query)
@@ -58,7 +59,20 @@ def load_font(size, bold=False, family="DejaVu Sans"):
     return ImageFont.load_default()
 
 
-def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=76, body_sz=50):
+@st.cache_data(show_spinner=False)
+def fetch_topic_image(title_txt):
+    prompt = urllib.parse.quote(f"minimalist modern dark aesthetic {title_txt}, clean studio lighting, no text")
+    url = f"https://pollinations.ai{prompt}?width=1080&height=1920&nologo=true"
+    try:
+        r = requests.get(url, timeout=12)
+        if r.status_code == 200 and r.content:
+            return Image.open(io.BytesIO(r.content)).convert("RGB").resize((1080, 1920))
+    except Exception:
+        pass
+    return None
+
+
+def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=78, body_sz=52, use_bg_images=True):
     w, h = 1080, 1920
     img = Image.new("RGB", (w, h), theme["bg1"])
     draw = ImageDraw.Draw(img)
@@ -69,6 +83,12 @@ def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title
         g = int(c1[1] * (1 - ratio) + c2[1] * ratio)
         b = int(c1[2] * (1 - ratio) + c2[2] * ratio)
         draw.line([(0, y), (w, y)], fill=(r, g, b))
+
+    if use_bg_images:
+        bg = fetch_topic_image(slide["title"])
+        if bg is not None:
+            img = Image.blend(bg, img, alpha=0.68)
+            draw = ImageDraw.Draw(img)
 
     bar_w = int((w - 160) / total)
     for i in range(total):
@@ -105,9 +125,6 @@ def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title
     if handle.strip():
         draw.text((80, 1760), handle.strip(), font=f_foot, fill=(180, 190, 210))
     return img
-
-
-
 def generate_ai_slides(topic, api_key):
     from google import genai
     client = genai.Client(api_key=api_key)
@@ -121,11 +138,11 @@ def generate_ai_slides(topic, api_key):
     return json.loads(raw)[:5]
 
 
-def build_mp4(slides, theme, handle, font_fam, title_sz, body_sz):
+def build_mp4(slides, theme, handle, font_fam, title_sz, body_sz, use_bg_images=True):
     with tempfile.TemporaryDirectory() as tmp:
         clips = []
         for idx, sl in enumerate(slides):
-            img = render_slide(sl, idx, len(slides), theme, handle, font_fam, title_sz, body_sz)
+            img = render_slide(sl, idx, len(slides), theme, handle, font_fam, title_sz, body_sz, use_bg_images)
             img_path = os.path.join(tmp, f"slide_{idx}.png")
             mp3_path = os.path.join(tmp, f"voice_{idx}.mp3")
             img.save(img_path)
@@ -147,7 +164,7 @@ st.title("🎬 Affiliate Slideshow Studio (9:16)")
 st.caption("Kostenlose Faceless-Videos für TikTok, Instagram Reels & YouTube Shorts • 1080×1920 MP4")
 
 with st.sidebar:
-    st.header("🎨 Design & Kanal")
+    st.header("🎨 Design & Schrift")
     preset_name = st.selectbox("Vorlage wählen", list(PRESETS.keys()))
     if st.button("📥 Vorlage laden", use_container_width=True):
         st.session_state["slides"] = [dict(x) for x in PRESETS[preset_name]]
@@ -157,6 +174,7 @@ with st.sidebar:
     font_fam = FONT_FAMILIES[font_label]
     title_sz = st.slider("Titel-Schriftgröße (px)", 52, 105, 78, step=2)
     body_sz = st.slider("Text-Schriftgröße (px)", 36, 72, 52, step=2)
+    use_bg_images = st.checkbox("🖼️ Passende Themen-Bilder im Hintergrund", value=True)
     st.divider()
     st.subheader("🤖 Optional: KI-Skript-Generator")
     gemini_key = st.text_input("Gemini API-Key (optional)", value=st.secrets.get("GEMINI_API_KEY", ""), type="password")
@@ -192,16 +210,14 @@ with col_edit:
 with col_prev:
     st.subheader("📱 2. Live-Vorschau & MP4-Export")
     prev_idx = st.slider("Slide-Vorschau wählen", 1, len(st.session_state["slides"]), 1) - 1
-    prev_img = render_slide(st.session_state["slides"][prev_idx], prev_idx, len(st.session_state["slides"]), theme, handle_txt, font_fam, title_sz, body_sz)
-
+    prev_img = render_slide(st.session_state["slides"][prev_idx], prev_idx, len(st.session_state["slides"]), theme, handle_txt, font_fam, title_sz, body_sz, use_bg_images)
     buf = io.BytesIO()
     prev_img.save(buf, format="PNG")
     st.image(buf.getvalue(), caption=f"Vorschau Slide {prev_idx+1} (1080×1920)", width=310)
 
     if st.button("🎬 Komplettes 9:16-Video (MP4) erstellen", type="primary", use_container_width=True):
         with st.spinner("Rendere 5 Slides + deutsche KI-Stimme (dauert ca. 10–15 Sek.)..."):
-            st.session_state["mp4_bytes"] = build_mp4(st.session_state["slides"], theme, handle_txt, font_fam, title_sz, body_sz)
-
+            st.session_state["mp4_bytes"] = build_mp4(st.session_state["slides"], theme, handle_txt, font_fam, title_sz, body_sz, use_bg_images)
         st.success("✅ Dein 9:16-Video ist fertig!")
 
     if "mp4_bytes" in st.session_state:

@@ -39,19 +39,26 @@ PRESETS = {
         {"tag": "KOSTENLOS TESTEN", "title": "Direktlinks zu allen 3 Tools in der Bio", "body": "Speichere dir dieses Video für später und teste alle Tools kostenlos.", "voice": "Die Links zu allen drei kostenlosen Tools findest du jetzt in meiner Bio. Speichere dir das Video!"},
     ],
 }
-def load_font(size, bold=False):
-    candidates = (
-        ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]
-        if bold
-        else ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"]
-    )
-    for path in candidates:
-        if os.path.exists(path):
+FONT_FAMILIES = {
+    "Modern Sans (DejaVu Sans)": "DejaVu Sans",
+    "Klassisch & Seriös (DejaVu Serif)": "DejaVu Serif",
+    "Tech / Code-Look (DejaVu Sans Mono)": "DejaVu Sans Mono",
+}
+
+
+def load_font(size, bold=False, family="DejaVu Sans"):
+    import matplotlib.font_manager as fm
+    query = f"{family}:weight=bold" if bold else family
+    try:
+        path = fm.findfont(query)
+        if path and os.path.exists(path):
             return ImageFont.truetype(path, size)
+    except Exception:
+        pass
     return ImageFont.load_default()
 
 
-def render_slide(slide, idx, total, theme, handle):
+def render_slide(slide, idx, total, theme, handle, font_fam="DejaVu Sans", title_sz=76, body_sz=50):
     w, h = 1080, 1920
     img = Image.new("RGB", (w, h), theme["bg1"])
     draw = ImageDraw.Draw(img)
@@ -69,32 +76,36 @@ def render_slide(slide, idx, total, theme, handle):
         col = theme["accent"] if i <= idx else (70, 80, 100)
         draw.rounded_rectangle([x0, 75, x0 + bar_w - 10, 91], radius=8, fill=col)
 
-    f_tag = load_font(38, bold=True)
-    f_title = load_font(76, bold=True)
-    f_body = load_font(50, bold=False)
-    f_foot = load_font(36, bold=True)
+    f_tag = load_font(38, bold=True, family=font_fam)
+    f_title = load_font(title_sz, bold=True, family=font_fam)
+    f_body = load_font(body_sz, bold=False, family=font_fam)
+    f_foot = load_font(36, bold=True, family=font_fam)
 
     tag_txt = slide["tag"].upper()
     draw.rounded_rectangle([80, 180, 80 + min(len(tag_txt) * 28 + 70, 920), 260], radius=24, fill=theme["badge"], outline=theme["accent"], width=3)
     draw.text((115, 198), tag_txt, font=f_tag, fill=theme["accent"])
     draw.rounded_rectangle([70, 320, w - 70, 1560], radius=44, fill=(15, 20, 35), outline=theme["accent"], width=4)
 
+    title_wrap = max(12, int(1650 / max(title_sz, 30)))
+    body_wrap = max(16, int(1550 / max(body_sz, 24)))
+
     y_cursor = 410
-    for line in textwrap.wrap(slide["title"], width=22):
+    for line in textwrap.wrap(slide["title"], width=title_wrap):
         draw.text((125, y_cursor), line, font=f_title, fill=theme["text"])
-        y_cursor += 96
+        y_cursor += int(title_sz * 1.25)
 
     draw.line([(125, y_cursor + 25), (420, y_cursor + 25)], fill=theme["accent"], width=6)
     y_cursor += 75
 
-    for line in textwrap.wrap(slide["body"], width=31):
+    for line in textwrap.wrap(slide["body"], width=body_wrap):
         draw.text((125, y_cursor), line, font=f_body, fill=(215, 222, 235))
-        y_cursor += 68
+        y_cursor += int(body_sz * 1.35)
 
     draw.text((125, 1465), f"SLIDE {idx + 1} / {total}", font=f_foot, fill=theme["accent"])
     if handle.strip():
         draw.text((80, 1760), handle.strip(), font=f_foot, fill=(180, 190, 210))
     return img
+
 
 
 def generate_ai_slides(topic, api_key):
